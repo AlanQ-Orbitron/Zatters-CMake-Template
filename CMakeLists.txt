@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.23)
-project(Template)
+project(${PROJECT_NAME})
 
-project(Template
+project(${PROJECT_NAME}
     VERSION 1.0
     LANGUAGES CXX
 )
@@ -9,6 +9,6 @@ project(Template
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-add_executable(Template
+add_executable(${PROJECT_NAME}
     src/main.cpp
 )
