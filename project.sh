@@ -6,7 +6,7 @@ CONFIG="project.conf"
 
 
 if [[ ! -f "$CONFIG" ]]; then
-    cat > "$CONFIG" << EOF
+cat > "$CONFIG" << EOF
 NAME="$(basename "$PWD")"
 BUILD_DIR="build"
 BUILD_TYPE="Debug"
@@ -18,8 +18,10 @@ fi
 source "$CONFIG"
 
 setup() {
- for TYPE in Debug Release; do
+    for TYPE in Debug Release; do
         echo "Configuring $NAME ($TYPE)..."
+
+        find . -type f -name ".gitkeep" -delete
 
         cmake -S . -B "$BUILD_DIR/$TYPE" \
             -DPROJECT_NAME="$NAME" \
@@ -27,11 +29,55 @@ setup() {
             -DENABLE_TESTS="$ENABLE_TESTS" \
             -DCMAKE_BUILD_TYPE="$TYPE" || return 1
     done
-ln -sf "$BUILD_DIR/Debug/compile_commands.json" compile_commands.json
+    ln -sf "$BUILD_DIR/Debug/compile_commands.json" compile_commands.json
+}
+
+save_config() {
+    cat > "$CONFIG" << EOF
+NAME="$NAME"
+BUILD_DIR="$BUILD_DIR"
+BUILD_TYPE="$BUILD_TYPE"
+CXX_STANDARD="$CXX_STANDARD"
+ENABLE_TESTS="$ENABLE_TESTS"
+EOF
+}
+
+conf_verifier() {
+    local string="${1}"
+    local -n var="${2}"
+    shift 2
+    if [[ -z "$@" ]]; then
+        read -rp "${string} | ${var} |: " input
+        echo "${input:-$var}"
+        var="${input:-$var}"
+        save_config
+        return 0
+    fi
+    while true; do
+        local input
+        read -rp "${string} | ${var} |: " input
+        if [[ -z "$input" ]]; then
+            echo "${input:-$var}"
+            var="${input:-$var}"
+            save_config
+            return 0
+        fi
+    for arg in "$@"; do
+        if [[ "$input" == "$arg" ]]; then
+            echo "$input"
+            var="$input"
+            save_config
+            return 0
+        fi
+        echo "Invalid Inputs | ${@}"
+    done done
 }
 
 configure() {
-    echo ""
+    conf_verifier "Project Name" NAME
+    conf_verifier "Build Directory" BUILD_DIR
+    conf_verifier "C++ Standard" CXX_STANDARD
+    conf_verifier "Testing" ENABLE_TESTS ON OFF
 }
 
 build() {
@@ -72,6 +118,9 @@ case "${1:-help}" in
     setup)
         setup
         ;;
+    configure|config|conf)
+        configure
+        ;;
     build)
         build "${2:-$BUILD_TYPE}"
         ;;
@@ -82,10 +131,22 @@ case "${1:-help}" in
         clean "${2:-$BUILD_TYPE}"
         ;;
     help|--help|-h)
-        echo "help"
+        echo "The Setup File For CMAKE | By Zatter"
+        echo ""
+        echo "./<project>.sh [OPTIONS] [ARGUMENTS] [FLAGS]"
+        echo ""
+        echo "setup                              | makes your home dir your project-name"
+        echo "configure, config, conf            | change configuration of project.conf"
+        echo "build                              | compiles with cmake"
+        echo "run                                | runs with terminal"
+        echo "clean                              | cleans build directoy"
+        echo "help, --help, -h                   | for more information"
+        echo ""
+        echo "Thank you for using my template! https://github.com/AlanQ-Orbitron/Zatters-CMake-Template"
         ;;
     *)
         echo "Missing Command: $1"
+        echo "Try './<project>.sh --help' for more information."
         exit 1
         ;;
 esac
@@ -97,3 +158,4 @@ case "$2" in
     *)
         ;;
 esac
+
